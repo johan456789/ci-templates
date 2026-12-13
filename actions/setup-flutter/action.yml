@@ -3,9 +3,13 @@ description: Installs the Flutter toolchain with pub caching, plus a JDK when ja
 
 inputs:
   flutter_version:
-    description: Pinned Flutter version (empty = latest stable)
+    description: Pinned Flutter version. Empty = the project's FVM pin (see project_dir), else latest stable.
     required: false
     default: ''
+  project_dir:
+    description: Directory containing pubspec.yaml (relative to workspace). With no flutter_version, the nearest .fvmrc (or legacy .fvm/fvm_config.json) from here up to the repo root sets the version, the same lookup FVM does.
+    required: false
+    default: .
   java_version:
     description: Temurin JDK version to install (empty = no JDK; only Android builds need one)
     required: false
@@ -20,8 +24,34 @@ runs:
         distribution: temurin
         java-version: ${{ inputs.java_version }}
 
+    # flutter-action reads FVM configs itself but only at a given path, so find it.
+    - name: Find FVM config
+      id: fvm
+      if: inputs.flutter_version == ''
+      shell: bash
+      env:
+        PROJECT_DIR: ${{ inputs.project_dir }}
+      run: |
+        root=$(cd "$GITHUB_WORKSPACE" && pwd -P)
+        dir=$(cd "$GITHUB_WORKSPACE/$PROJECT_DIR" && pwd -P)
+        while :; do
+          for file in "$dir/.fvmrc" "$dir/.fvm/fvm_config.json"; do
+            if [ -f "$file" ]; then
+              echo "Flutter version from $file"
+              echo "file=$file" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          if [ "$dir" = "$root" ] || [ "$dir" = / ]; then
+            break
+          fi
+          dir=$(dirname "$dir")
+        done
+        echo "No FVM config found, using latest stable"
+
     - uses: subosito/flutter-action@v2
       with:
         channel: stable
-        flutter-version: ${{ inputs.flutter_version == '' && '3.x' || inputs.flutter_version }}
+        flutter-version: ${{ inputs.flutter_version != '' && inputs.flutter_version || (steps.fvm.outputs.file == '' && '3.x' || '') }}
+        flutter-version-file: ${{ steps.fvm.outputs.file }}
         cache: true

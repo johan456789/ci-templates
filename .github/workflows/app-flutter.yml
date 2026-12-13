@@ -9,7 +9,7 @@ on:
         required: false
         default: '["android"]'
       flutter_version:
-        description: Pinned Flutter version (empty = latest stable)
+        description: Pinned Flutter version. Empty = the nearest .fvmrc (or legacy .fvm/fvm_config.json) from project_dir up to the repo root, else latest stable.
         type: string
         required: false
         default: ''
@@ -213,6 +213,7 @@ jobs:
       - uses: johan456789/ci-templates/actions/setup-flutter@main
         with:
           flutter_version: ${{ inputs.flutter_version }}
+          project_dir: ${{ inputs.project_dir }}
 
       - uses: johan456789/ci-templates/actions/prepare-flutter@main
         with:
@@ -248,6 +249,7 @@ jobs:
       - uses: johan456789/ci-templates/actions/setup-flutter@main
         with:
           flutter_version: ${{ inputs.flutter_version }}
+          project_dir: ${{ inputs.project_dir }}
           java_version: ${{ inputs.android_java_version }}
 
       - uses: johan456789/ci-templates/actions/prepare-flutter@main
@@ -304,6 +306,7 @@ jobs:
       - uses: johan456789/ci-templates/actions/setup-flutter@main
         with:
           flutter_version: ${{ inputs.flutter_version }}
+          project_dir: ${{ inputs.project_dir }}
 
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'

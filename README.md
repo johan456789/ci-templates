@@ -72,7 +72,7 @@ Useful inputs:
       analyze_args: --no-fatal-infos            # extra flags for `flutter analyze`
       check_tag_version: false  # skip the v* tag == pubspec.yaml version check (default true)
       publish_release: true     # attach builds to release on v* tags (default true)
-      flutter_version: '3.24.0' # pin if needed
+      flutter_version: '3.24.0' # pin if needed; default is the FVM pin (.fvmrc), else latest stable
       android_abi_splits: true  # one APK per CPU architecture instead of universal
       android_build_args: --dart-define-from-file=.env  # extra flags for `flutter build apk`
       linux_appimage_name: My App          # launcher name (required with "linux"); see "Linux AppImages"
