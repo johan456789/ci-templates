@@ -215,20 +215,22 @@ Every Linux build (`"linux"` in `platforms`) also ships `<repo>-x86_64.AppImage`
 - **Pre-releases:** AppManager drops everything after the numbers, so `v1.3.0-rc1` and `v1.3.0` both read as `1.3.0`, and it won't offer the final release to someone on the rc. Bump the patch number instead of using `-rc` tags.
 - **Runs on:** the AppImage bundles the Flutter build but uses the host's GTK 3 and glibc. It's built on `ubuntu-latest`, so distros older than that may not run it.
 
-Other Linux apps can reuse the packaging: build, then call `johan456789/ci-templates/actions/package-appimage@main` with the built directory, a file name, a display name, categories, a version and an icon. See the action's inputs.
+Other Linux apps can reuse the packaging: build, then call `johan456789/ci-templates/actions/package-appimage@v1` with the built directory, a file name, a display name, categories, a version and an icon. See the action's inputs.
 
 ## Versioning these templates
 
-Callers pin `@v1`. To ship template changes:
+Callers pin a major tag (`@v1`). The workflows call this repo's actions at the same tag, so a `v1` commit only ever runs `v1` code. To ship template changes:
 
-1. Merge to `main`
-2. Bump the tag (`git tag v2 && git push origin v2`) for breaking changes
-3. Update callers to `@v2` on their own schedule
+1. Merge to `main`. No caller sees it yet, not even the actions it changes.
+2. Non-breaking: move the tag (`git tag -fa v1 -m "v1: stable template interface" && git push -f origin v1`).
+3. Breaking: in the commit you tag, change the workflows' `ci-templates/actions/*@v1` refs to `@v2`, then `git tag -a v2 -m "v2: stable template interface" && git push origin v2`. Callers move to `@v2` on their own schedule.
 
-Never reference `@main` from app repos unless you want live-on-main changes everywhere.
+Changes on `main` aren't used anywhere until the tag moves. To try one in an app first, push a branch whose action refs point at that branch, and call the workflow `@<branch>` from the app.
+
+Never reference `@main` from app repos.
 
 ## Notes
 
 - All workflows run on `ubuntu-latest` by default — free for public repos (~300–500 Android builds/month within typical free quotas).
 - macOS desktop runners cost ~10x per-minute vs Linux; keep `"macos"` out of `platforms` unless needed.
-- The workflows call this repo's actions by full path (`johan456789/ci-templates/actions/<name>@main`), not `./actions/...`: inside a reusable workflow, `./` resolves against the *caller's* checkout. So a caller pinned to `@v1` still runs the actions from `main`; pin those refs too when cutting a tag.
+- The workflows call this repo's actions by full path (`johan456789/ci-templates/actions/<name>@v1`), not `./actions/...`: inside a reusable workflow, `./` resolves against the *caller's* checkout. Hence the tag in those refs (see [Versioning](#versioning-these-templates)).

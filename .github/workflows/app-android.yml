@@ -175,7 +175,7 @@ jobs:
           path: dist
 
       - name: Sign APK/AAB
-        uses: johan456789/ci-templates/actions/sign-android@main
+        uses: johan456789/ci-templates/actions/sign-android@v1
         with:
           files: dist/*.apk dist/*.aab
           keystore_base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -183,6 +183,6 @@ jobs:
           key_alias: ${{ secrets.ANDROID_KEY_ALIAS }}
           key_password: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
-      - uses: johan456789/ci-templates/actions/publish-release@main
+      - uses: johan456789/ci-templates/actions/publish-release@v1
         with:
           files: dist/*

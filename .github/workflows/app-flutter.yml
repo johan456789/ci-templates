@@ -210,12 +210,12 @@ jobs:
         with:
           lfs: ${{ inputs.lfs }}
 
-      - uses: johan456789/ci-templates/actions/setup-flutter@main
+      - uses: johan456789/ci-templates/actions/setup-flutter@v1
         with:
           flutter_version: ${{ inputs.flutter_version }}
           project_dir: ${{ inputs.project_dir }}
 
-      - uses: johan456789/ci-templates/actions/prepare-flutter@main
+      - uses: johan456789/ci-templates/actions/prepare-flutter@v1
         with:
           project_dir: ${{ inputs.project_dir }}
           dotenv: ${{ secrets.DOTENV }}
@@ -246,13 +246,13 @@ jobs:
         with:
           lfs: ${{ inputs.lfs }}
 
-      - uses: johan456789/ci-templates/actions/setup-flutter@main
+      - uses: johan456789/ci-templates/actions/setup-flutter@v1
         with:
           flutter_version: ${{ inputs.flutter_version }}
           project_dir: ${{ inputs.project_dir }}
           java_version: ${{ inputs.android_java_version }}
 
-      - uses: johan456789/ci-templates/actions/prepare-flutter@main
+      - uses: johan456789/ci-templates/actions/prepare-flutter@v1
         with:
           project_dir: ${{ inputs.project_dir }}
           dotenv: ${{ secrets.DOTENV }}
@@ -303,7 +303,7 @@ jobs:
         with:
           lfs: ${{ inputs.lfs }}
 
-      - uses: johan456789/ci-templates/actions/setup-flutter@main
+      - uses: johan456789/ci-templates/actions/setup-flutter@v1
         with:
           flutter_version: ${{ inputs.flutter_version }}
           project_dir: ${{ inputs.project_dir }}
@@ -312,7 +312,7 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y ninja-build libgtk-3-dev
 
-      - uses: johan456789/ci-templates/actions/prepare-flutter@main
+      - uses: johan456789/ci-templates/actions/prepare-flutter@v1
         with:
           project_dir: ${{ inputs.project_dir }}
           dotenv: ${{ secrets.DOTENV }}
@@ -367,7 +367,7 @@ jobs:
 
       - name: Package AppImage (linux)
         if: runner.os == 'Linux'
-        uses: johan456789/ci-templates/actions/package-appimage@main
+        uses: johan456789/ci-templates/actions/package-appimage@v1
         with:
           dir: ${{ inputs.project_dir }}/build/linux/x64/release/bundle
           name: ${{ github.event.repository.name }}
@@ -426,7 +426,7 @@ jobs:
 
       - name: Sign APKs
         if: needs.prepare.outputs.android == 'true'
-        uses: johan456789/ci-templates/actions/sign-android@main
+        uses: johan456789/ci-templates/actions/sign-android@v1
         with:
           files: dist/*.apk
           keystore_base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -434,6 +434,6 @@ jobs:
           key_alias: ${{ secrets.ANDROID_KEY_ALIAS }}
           key_password: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
-      - uses: johan456789/ci-templates/actions/publish-release@main
+      - uses: johan456789/ci-templates/actions/publish-release@v1
         with:
           files: dist/*
