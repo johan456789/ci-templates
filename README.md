@@ -130,7 +130,7 @@ The signing key never reaches a job that builds the app. Build jobs run project 
 
 ### Set up the `release` environment (each app repo)
 
-**Shortcut:** from this repo, `just keystore-upload <app-repo>` does steps 1–3. It asks for the keystore password and checks that it opens the keystore, creates the `release` environment with the `v*` tag rule if the repo doesn't have one, uploads `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`, and lists any repo-level `ANDROID_*` secrets left to delete (step 4). Pass `file=path/to/keystore.p12` if it isn't `release-keystore.p12` in the current directory.
+**Shortcut:** from this repo, `just keystore-upload <app-repo>` does steps 1–3. It asks for the keystore password and checks that it opens the keystore, creates the `release` environment with the `v*` tag rule if the repo doesn't have one, uploads `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`, and lists any repo-level `ANDROID_*` secrets left to delete (step 4). Pass a second argument (`just keystore-upload <app-repo> path/to/keystore.p12`) if it isn't `release-keystore.p12` in the current directory.
 
 By hand:
 
