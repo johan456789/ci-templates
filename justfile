@@ -3,8 +3,15 @@ default:
 
 # Generate Android release keystore (PKCS12) + print base64 for GitHub secret
 keystore-gen file="release-keystore.p12" alias="release":
-    keytool -genkeypair -v -storetype PKCS12 -keystore {{file}} -keyalg RSA -keysize 2048 -validity 10000 -alias {{alias}}
-    base64 -w0 {{file}}
+    #!/usr/bin/env bash
+    set -euo pipefail
+    file={{quote(file)}} alias={{quote(alias)}}
+    if [ -e "$file" ]; then
+        echo "error: $file already exists; it may be the key your released apps are signed with. Pass a new file name to create a new keystore." >&2
+        exit 1
+    fi
+    keytool -genkeypair -v -storetype PKCS12 -keystore "$file" -keyalg RSA -keysize 2048 -validity 10000 -alias "$alias"
+    base64 -w0 "$file"
 
 # Upload a keystore + its password as `release` environment secrets of an app repo
 [no-cd]

@@ -130,7 +130,7 @@ The signing key never reaches a job that builds the app. Build jobs run project 
 
 ### Set up the `release` environment (each app repo)
 
-**Shortcut:** from this repo, `just keystore-upload <app-repo>` does steps 1–3. It asks for the keystore password and checks that it opens the keystore, creates the `release` environment with the `v*` tag rule if the repo doesn't have one, uploads `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`, and lists any repo-level `ANDROID_*` secrets left to delete (step 4). Pass `file=path/to/keystore.p12` if it isn't `release-keystore.p12` in the current directory.
+**Shortcut:** from this repo, `just keystore-upload <app-repo>` does steps 1–3. It asks for the keystore password and checks that it opens the keystore, creates the `release` environment with the `v*` tag rule if the repo doesn't have one, uploads `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`, and lists any repo-level `ANDROID_*` secrets left to delete (step 4). Pass a second argument (`just keystore-upload <app-repo> path/to/keystore.p12`) if it isn't `release-keystore.p12` in the current directory.
 
 By hand:
 
@@ -161,7 +161,7 @@ just keystore-gen                  # writes release-keystore.p12 (PKCS12, alias:
 just keystore-upload <app-repo>    # sets ANDROID_KEYSTORE_BASE64 + ANDROID_KEYSTORE_PASSWORD in its release environment
 ```
 
-That keystore holds one key, so `ANDROID_KEY_ALIAS` can stay unset. Override the file or key name with `just keystore-gen file=my.p12 alias=myalias`.
+That keystore holds one key, so `ANDROID_KEY_ALIAS` can stay unset. Override the file or key name with `just keystore-gen my.p12 myalias`. It refuses to run if the named file already exists, so an existing signing key is never prompted over or overwritten; pass a new file name to create a new keystore.
 
 ### No Gradle signing wiring
 
