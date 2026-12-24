@@ -31,8 +31,29 @@ ci-templates/
 
 | Workflow | For | Does |
 |---|---|---|
-| `app-flutter.yml` | Flutter apps | analyze + test once; builds each platform in `platforms` (APK, linux tar.gz + AppImage, windows/macos zip); on `v*` tags, signs the APKs and publishes one GitHub Release with every build, only if everything passed |
+| `app-flutter.yml` | Flutter apps | analyze + test once; builds each platform in `platforms` (APK, linux tar.gz + AppImage, windows/macos zip; the APK [only when needed](#what-runs-when-flutter)); on `v*` tags, signs the APKs and publishes one GitHub Release with every build, only if everything passed |
 | `app-android.yml` | Native Kotlin Android | runs a Gradle task (default `assembleRelease`), collects APK/AAB; on `v*` tags, signs them and publishes a release |
+
+## What runs when (Flutter)
+
+The APK build is the slowest job, so `app-flutter.yml` skips it where it can:
+
+| Trigger | analyze + test | APK build |
+|---|---|---|
+| `v*` tag, manual run (`workflow_dispatch`) | yes | yes |
+| push to a branch, e.g. `main` | yes | no |
+| pull request changing `android/`, `pubspec.yaml`, `pubspec.lock`, `.fvmrc`, `.fvm/` or `.github/` | yes | yes |
+| pull request changing other files in `project_dir` | yes | no |
+| pull request changing nothing in `project_dir` (e.g. only a backend) | no | no |
+
+- `android/` and the files after it are looked for in `project_dir`; the dependency files and Flutter pin also in the directories above it. `.github/` is the repo's.
+- With `project_dir: .`, the app is the whole repo, so only plain docs skip the tests: `*.md` at the root or under `docs/`, and `LICENSE*`.
+- In a monorepo, code the app uses from outside `project_dir` (a path dependency) doesn't count as a change to the app.
+- If the pull request's changes can't be listed, everything runs.
+- A break in the APK build from any other change shows up on the tag, and nothing is published. Start a manual run to check earlier.
+- Desktop builds run on every trigger.
+
+A newer commit on the same branch or pull request cancels the older run of this workflow; tag runs are never cancelled. Apps don't need a `concurrency` block for this. One workflow calling `app-flutter.yml` twice needs a different `project_dir` for each call, or one call cancels the other.
 
 ## Quick start
 
@@ -152,7 +173,7 @@ GitHub then hands those secrets only to jobs that declare `environment: release`
 
 The calling workflow must still pass them by name (see [Quick start](#quick-start)); a reusable workflow gets an empty value for any secret the caller doesn't pass, even an environment secret. Passing them only lets the workflow use them: the build jobs don't declare the environment, so they still get nothing.
 
-Release builds fail if the signing secrets are missing, so an unsigned or debug-signed APK is never published. PR and `main` builds never sign and are just compile checks.
+Release builds fail if the signing secrets are missing, so an unsigned or debug-signed APK is never published. Pull request and manual builds on a branch never sign and are just compile checks.
 
 Create a keystore and upload it:
 
@@ -170,7 +191,7 @@ Apps don't need a `key.properties` signing config any more; remove it if you add
 ### Other guards
 
 - The workflows fail immediately when called from `pull_request_target`, which runs with the repo's secrets and is how outsider PR code usually gets hold of them. Use `pull_request`; GitHub already withholds secrets from fork and Dependabot PRs.
-- `DOTENV` is a **repo secret**, not a `release` environment secret, because every build (PRs and `main` too) needs it. It's stored as a secret to keep it out of git, but its values are compiled into the APK and can be extracted, so don't put real secrets in it.
+- `DOTENV` is a **repo secret**, not a `release` environment secret, because every job that runs the app's code (tests too) needs it. It's stored as a secret to keep it out of git, but its values are compiled into the APK and can be extracted, so don't put real secrets in it.
 
 ### Releases need write permission
 
