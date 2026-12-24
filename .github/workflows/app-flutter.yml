@@ -59,7 +59,7 @@ on:
         required: false
         default: true
       upload_artifact:
-        description: Keep the built files as downloadable workflow artifacts (for sideloading a PR or main build from the run page). Off by default because artifacts count against the account storage quota. Tagged releases always upload, since the release job needs them.
+        description: Keep the built files as downloadable workflow artifacts (for sideloading a PR or manual build from the run page). Off by default because artifacts count against the account storage quota. Tagged releases always upload, since the release job needs them.
         type: boolean
         required: false
         default: false
@@ -116,9 +116,16 @@ on:
         description: Full .env file contents written to .env before codegen/build (for gitignored env vars)
         required: false
 
-# NOTE: no concurrency here on purpose. In a called workflow github.workflow is the
-# CALLER's name, so a fixed group would collide when one caller invokes multiple
-# templates. Set concurrency in your app repo's thin workflow instead.
+# A newer commit on the same branch or PR cancels the older run. In a called
+# workflow github.workflow is the CALLER's name, so the group starts with this
+# template's own name: it must differ from any group the caller sets, and from
+# the other templates'. A tag run gets a group to itself, so nothing cancels it,
+# not even while it is queued.
+concurrency:
+  group: >-
+    app-flutter-${{ github.workflow }}-${{ github.event_name }}-${{ inputs.project_dir }}-${{
+    startsWith(github.ref, 'refs/tags/') && github.run_id || github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 # Read-only by default: every job but release runs project code and
 # dependencies. Without this, those jobs get whatever the caller grants.
@@ -127,12 +134,14 @@ permissions:
 
 jobs:
   # Validates inputs, splits platforms into per-job outputs, and decides once
-  # whether this run is a release. Runs before every other job so a bad input,
-  # a refused trigger or a tag/pubspec mismatch fails fast.
+  # whether this run is a release and whether it needs the tests and the APK.
+  # Runs before every other job so a bad input, a refused trigger or a
+  # tag/pubspec mismatch fails fast.
   prepare:
     runs-on: ubuntu-latest
     outputs:
-      android: ${{ steps.context.outputs.android }}
+      android: ${{ steps.changes.outputs.android }}
+      test: ${{ steps.changes.outputs.test }}
       desktop_matrix: ${{ steps.context.outputs.desktop_matrix }}
       release: ${{ steps.context.outputs.release }}
     steps:
@@ -181,8 +190,77 @@ jobs:
             echo "release=$release"
           } >> "$GITHUB_OUTPUT"
 
+      # Two commits deep: a pull request's merge commit and its parents
       - uses: actions/checkout@v7
-        if: inputs.check_tag_version && steps.context.outputs.is_release_tag == 'true'
+        if: github.event_name == 'pull_request' || (inputs.check_tag_version && steps.context.outputs.is_release_tag == 'true')
+        # If a pull request's checkout fails, the next step runs everything
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        with:
+          fetch-depth: 2
+
+      # The APK build is by far the slowest job, so it only runs for v* tags,
+      # manual runs and pull requests that can break the Android build. A git
+      # diff, because callers don't grant the permission the PR files API needs.
+      - name: Decide what to run
+        id: changes
+        env:
+          ANDROID: ${{ steps.context.outputs.android }}
+          PROJECT_DIR: ${{ inputs.project_dir }}
+        run: |
+          dir="${PROJECT_DIR#./}"
+          dir="${dir%/}"
+          [ "$dir" = . ] && dir=
+          prefix="${dir:+$dir/}"
+
+          # Whether $1 is a dependency file or Flutter pin of the project, or of
+          # a directory above it (pub workspaces, a repo-wide .fvmrc)
+          is_dependency_file() {
+            local at="$prefix"
+            while true; do
+              case "$1" in
+                "${at}pubspec.yaml" | "${at}pubspec.lock" | "${at}.fvmrc" | "${at}.fvm/"*) return 0 ;;
+              esac
+              [ -n "$at" ] || return 1
+              at="${at%/}"
+              if [[ "$at" == */* ]]; then at="${at%/*}/"; else at=; fi
+            done
+          }
+
+          test=true
+          build=false
+          if [[ "$GITHUB_REF" == refs/tags/v* ]] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            build=true
+          elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            list=$(mktemp)
+            # HEAD^2 proves HEAD is the merge commit, so HEAD^1 is the base.
+            # --no-renames lists both ends of a move.
+            if git rev-parse -q --verify 'HEAD^2' > /dev/null &&
+              git diff --name-only --no-renames -z HEAD^1 HEAD > "$list"; then
+              test=false
+              while IFS= read -r -d '' file; do
+                if [[ "$file" == .github/* ]] || is_dependency_file "$file"; then
+                  test=true
+                  build=true
+                elif [ -n "$prefix" ]; then
+                  if [[ "$file" == "$prefix"* ]]; then test=true; fi
+                  if [[ "$file" == "${prefix}android/"* ]]; then build=true; fi
+                else
+                  # The app is the whole repo: only plain docs skip the tests
+                  if ! [[ "$file" =~ ^([^/]+\.md|docs/.+\.md|LICENSE[^/]*)$ ]]; then test=true; fi
+                  if [[ "$file" == android/* ]]; then build=true; fi
+                fi
+              done < "$list"
+            else
+              echo "::warning::Could not list the pull request's changes, so testing and building everything"
+              build=true
+            fi
+          fi
+          [ "$ANDROID" = true ] || build=false
+          echo "test=$test, APK build=$build"
+          {
+            echo "test=$test"
+            echo "android=$build"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Check tag matches pubspec version
         if: inputs.check_tag_version && steps.context.outputs.is_release_tag == 'true'
@@ -200,7 +278,7 @@ jobs:
   # Platform-independent checks, run once for every platform.
   test:
     needs: prepare
-    if: inputs.run_analyze || inputs.run_test
+    if: needs.prepare.outputs.test == 'true' && (inputs.run_analyze || inputs.run_test)
     runs-on: ubuntu-latest
     defaults:
       run:
